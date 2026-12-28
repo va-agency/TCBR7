@@ -22,12 +22,12 @@ header{position:absolute;left:0;top:0;width:1920px;height:236px;overflow:hidden;
 h1{font-size:104px;font-weight:800;line-height:1;white-space:nowrap}
 h2{font-size:62px;font-weight:700;letter-spacing:12px;color:#ffd666;margin-top:14px}
 header:after{content:"";position:absolute;left:0;bottom:0;width:100%;height:5px;background:linear-gradient(90deg,#8a5a00,#ffd45c,#fff2b8,#ffd45c,#8a5a00)}
-.row{display:grid;grid-template-columns:360px 370px 120px 370px 300px 1fr;align-items:center;text-align:center;padding:0 40px;white-space:nowrap}
+.row{display:grid;grid-template-columns:420px 230px 290px 80px 290px 250px 1fr;align-items:center;text-align:center;padding:0 40px;white-space:nowrap}
 #head{position:absolute;top:244px;left:0;width:100%;height:86px;font-size:44px;font-weight:700;color:#ffd666;border-bottom:3px solid #c99a35}
 #rows{position:absolute;top:330px;left:0;width:100%;height:734px;overflow:hidden}
 #rows .row{font-size:56px;font-weight:700;height:var(--h);border-bottom:2px solid rgba(255,214,102,.28)}
 #rows .row.alt{background:rgba(255,255,255,.045)}
-.row span{overflow:hidden}
+.row span{overflow:hidden;line-height:1.3}
 .arrow{color:#ffc928}
 .st{color:#ffd21f}
 .st.g{color:#45e58a}.st.r{color:#ff5b5b}.st.w{color:#fff}
@@ -44,7 +44,7 @@ header:after{content:"";position:absolute;left:0;bottom:0;width:100%;height:5px;
   <header>
     <div id="title"><h1>FLIGHT INFORMATION</h1></div>
   </header>
-  <div class="row" id="head"><span>FLIGHT</span><span>FROM</span><span></span><span>TO</span><span>DEPARTURE</span><span>STATUS</span></div>
+  <div class="row" id="head"><span>FLIGHT</span><span>CODE</span><span>FROM</span><span></span><span>TO</span><span>DEPARTURE</span><span>STATUS</span></div>
   <div id="rows"><div id="track"></div></div>
   <div id="msg"></div>
   <div id="frame"></div>
@@ -81,9 +81,14 @@ function parseCSV(t){
   }
   row.push(cell);out.push(row);return out;
 }
-// Bỏ dòng tiêu đề và dòng trống
-const clean = rows => rows.map(r=>Array.from({length:5},(_,i)=>String(r[i]??'').trim()))
-  .filter(r=>r.some(Boolean) && r[0].toUpperCase()!=='FLIGHT');
+// Lấy cột theo TÊN ở dòng tiêu đề của Sheet, rồi bỏ dòng trống
+const COLS = ['FLIGHT','CODE','FROM','TO','DEPARTURE','STATUS'];
+function clean(rows){
+  const head=(rows[0]||[]).map(v=>String(v??'').trim().toUpperCase());
+  if(!head.includes('FLIGHT')) throw new Error('header');
+  const idx=COLS.map(n=>head.indexOf(n));
+  return rows.slice(1).map(r=>idx.map(i=>String(r[i]??'').trim())).filter(r=>r.some(Boolean));
+}
 
 async function viaCSV(){
   const u=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv${GID?'&gid='+GID:''}&_=${Date.now()}`;
@@ -102,7 +107,7 @@ function viaGviz(){
     const done=()=>{clearTimeout(t);s.remove();window[cb]=()=>{}};
     const t=setTimeout(()=>{done();fail(new Error('timeout'))},12000);
     window[cb]=res=>{done(); if(res.status==='error') return fail(new Error('sheet'));
-      ok(clean(res.table.rows.map(r=>r.c.map(c=>c?(c.f??c.v):''))))};
+      try{ok(clean([res.table.cols.map(c=>c.label), ...res.table.rows.map(r=>r.c.map(c=>c?(c.f??c.v):''))]))}catch(e){fail(e)}};
     s.onerror=()=>{done();fail(new Error('load'))};
     s.src=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${cb}&headers=1${GID?'&gid='+GID:''}&_=${Date.now()}`;
     document.head.appendChild(s);
@@ -110,16 +115,16 @@ function viaGviz(){
 }
 
 const demo=[['NTD0060'],['CTH0048'],['VQN0046'],['HNI0052'],['HDG0036'],['HPG0042'],['DNG0039'],['VTU0041'],['BDG0055'],['DNI0037'],['HUE0044']]
-  .map(r=>[r[0],'R72026','R72027','18:30','BOARDING']);
+  .map((r,i)=>[r[0],'R7'+String(i+1).padStart(3,'0'),'R72026','R72027','18:30','BOARDING']);
 let data=[], loaded=false, failed=false;
-try{ data=JSON.parse(localStorage.getItem('flights')||'[]') }catch(e){}
+try{ data=JSON.parse(localStorage.getItem('flights2')||'[]') }catch(e){}
 
 async function load(){
   if(DEMO){data=demo;loaded=true;return}
   try{
     let d; try{d=await viaCSV()}catch(e){d=await viaGviz()}
     data=d;loaded=true;failed=false;
-    try{localStorage.setItem('flights',JSON.stringify(d))}catch(e){}
+    try{localStorage.setItem('flights2',JSON.stringify(d))}catch(e){}
   }catch(e){failed=true}   // mất mạng: tiếp tục chiếu dữ liệu cũ
 }
 
@@ -132,10 +137,10 @@ function statusClass(s){
 }
 function rowEl(r,i){
   const el=document.createElement('div'); el.className='row'+(i%2?' alt':'');
-  [r[0],r[1],'➜',r[2],r[3],r[4]].forEach((v,k)=>{
+  [r[0],r[1],r[2],'➜',r[3],r[4],r[5]].forEach((v,k)=>{
     const s=document.createElement('span'); s.textContent=v;
-    if(k==2) s.className='arrow';
-    if(k==5) s.className='st '+statusClass(v);
+    if(k==3) s.className='arrow';
+    if(k==6) s.className='st '+statusClass(v);
     el.appendChild(s);
   });
   return el;
@@ -148,9 +153,9 @@ function render(){
   if(sig!==shown){
     shown=sig;
     const list=data.slice();
-    if(list.length) while(list.length<PER) list.push(['','','','','']); // ít dòng: chèn dòng trống, không lặp trùng
+    if(list.length) while(list.length<PER) list.push(['','','','','','']); // ít dòng: chèn dòng trống, không lặp trùng
     cycle=list.length*ROW_H;
-    const els=[...list,...list].map((r,i)=>{const el=rowEl(r,i%list.length); if(!r.some(Boolean)) el.children[2].textContent=''; return el});
+    const els=[...list,...list].map((r,i)=>{const el=rowEl(r,i%list.length); if(!r.some(Boolean)) el.children[3].textContent=''; return el});
     $('track').replaceChildren(...els);
   }
   $('msg').textContent = data.length ? '' : failed ? 'Không đọc được Google Sheet – kiểm tra mạng và quyền chia sẻ'
