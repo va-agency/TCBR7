@@ -44,7 +44,7 @@ header:after{content:"";position:absolute;left:0;bottom:0;width:100%;height:5px;
   <header>
     <div id="title"><h1>FLIGHT INFORMATION</h1></div>
   </header>
-  <div class="row" id="head"><span>FLIGHT</span><span>CODE</span><span>FROM</span><span></span><span>TO</span><span>DEPARTURE</span><span>STATUS</span></div>
+  <div class="row" id="head"><span>FLIGHT</span><span>CODE</span><span>FROM</span><span></span><span>TO</span><span>PASSENGER</span><span>STATUS</span></div>
   <div id="rows"><div id="track"></div></div>
   <div id="msg"></div>
   <div id="frame"></div>
@@ -82,7 +82,7 @@ function parseCSV(t){
   row.push(cell);out.push(row);return out;
 }
 // Lấy cột theo TÊN ở dòng tiêu đề của Sheet, rồi bỏ dòng trống
-const COLS = ['FLIGHT','CODE','FROM','TO','DEPARTURE','STATUS'];
+const COLS = ['FLIGHT','CODE','FROM','TO','PASSENGER','STATUS'];
 function clean(rows){
   const head=(rows[0]||[]).map(v=>String(v??'').trim().toUpperCase());
   if(!head.includes('FLIGHT')) throw new Error('header');
